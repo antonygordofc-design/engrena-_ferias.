@@ -1,0 +1,191 @@
+// antony — solicitações com filtros por status e busca
+import { createFileRoute } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { useAppStore } from "@/lib/store";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Check, Download, Search, X } from "lucide-react";
+import { toast } from "sonner";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import * as XLSX from "xlsx";
+
+export const Route = createFileRoute("/admin/solicitacoes")({
+  component: Solicitacoes,
+});
+
+type StatusFilter = "todas" | "em_aberto" | "aprovada" | "rejeitada";
+
+function Solicitacoes() {
+  const session = useAppStore((s) => s.session);
+  const requests = useAppStore((s) => s.requests);
+  const collaborators = useAppStore((s) => s.collaborators);
+  const decide = useAppStore((s) => s.decideRequest);
+
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState<StatusFilter>("em_aberto");
+
+  const username = session?.type === "admin" ? session.username : "";
+
+  const list = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return requests
+      .filter((r) => username === "ADMant" || r.supervisor === username)
+      .filter((r) => status === "todas" || r.status === status)
+      .map((r) => ({
+        r,
+        c: collaborators.find((x) => x.id === r.collaboratorId),
+      }))
+      .filter(
+        ({ c }) =>
+          !term ||
+          (c?.nomeCompleto ?? "").toLowerCase().includes(term) ||
+          (c?.matricula ?? "").toLowerCase().includes(term),
+      )
+      .sort((a, b) => b.r.createdAt.localeCompare(a.r.createdAt));
+  }, [requests, collaborators, username, q, status]);
+
+  const counts = useMemo(() => {
+    const mine = requests.filter((r) => username === "ADMant" || r.supervisor === username);
+    return {
+      todas: mine.length,
+      em_aberto: mine.filter((r) => r.status === "em_aberto").length,
+      aprovada: mine.filter((r) => r.status === "aprovada").length,
+      rejeitada: mine.filter((r) => r.status === "rejeitada").length,
+    };
+  }, [requests, username]);
+
+  const fmt = (iso: string) => format(new Date(iso + "T00:00:00"), "dd/MM/yyyy", { locale: ptBR });
+
+  const statusBadge = (s: string) => {
+    if (s === "aprovada") return <Badge className="bg-primary">Aprovada</Badge>;
+    if (s === "rejeitada") return <Badge variant="destructive">Rejeitada</Badge>;
+    return <Badge variant="secondary">Em aberto</Badge>;
+  };
+
+  return (
+    <div className="space-y-4">
+      <h1 className="text-3xl font-bold">Férias Solicitadas</h1>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Tabs value={status} onValueChange={(v) => setStatus(v as StatusFilter)}>
+          <TabsList>
+            <TabsTrigger value="em_aberto">Em aberto ({counts.em_aberto})</TabsTrigger>
+            <TabsTrigger value="aprovada">Aprovadas ({counts.aprovada})</TabsTrigger>
+            <TabsTrigger value="rejeitada">Rejeitadas ({counts.rejeitada})</TabsTrigger>
+            <TabsTrigger value="todas">Todas ({counts.todas})</TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        <div className="relative max-w-xs flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Buscar por nome ou matrícula…"
+            className="pl-9"
+            aria-label="Buscar solicitações"
+          />
+        </div>
+
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            if (!list.length) {
+              toast.error("Nada para exportar nesta visão.");
+              return;
+            }
+            const rows = list.map(({ r, c }) => ({
+              Solicitante: c?.nomeCompleto ?? "—",
+              Matrícula: c?.matricula ?? "—",
+              Turno: c?.turno ?? "—",
+              Supervisor: r.supervisor,
+              "Data Início": fmt(r.dataInicio),
+              "Data Fim": fmt(r.dataFim),
+              Dias: r.dias,
+              Status:
+                r.status === "aprovada" ? "Aprovada" : r.status === "rejeitada" ? "Rejeitada" : "Em aberto",
+              Observações: r.observacoes ?? "",
+              "Enviada em": format(new Date(r.createdAt), "dd/MM/yyyy HH:mm", { locale: ptBR }),
+              "Decidida em": r.decidedAt
+                ? format(new Date(r.decidedAt), "dd/MM/yyyy HH:mm", { locale: ptBR })
+                : "",
+            }));
+            const ws = XLSX.utils.json_to_sheet(rows);
+            ws["!cols"] = [
+              { wch: 32 }, { wch: 12 }, { wch: 8 }, { wch: 12 }, { wch: 12 },
+              { wch: 12 }, { wch: 6 }, { wch: 12 }, { wch: 40 }, { wch: 18 }, { wch: 18 },
+            ];
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Solicitações");
+            const fname = `solicitacoes-${status}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+            XLSX.writeFile(wb, fname);
+            toast.success("Planilha exportada.");
+          }}
+        >
+          <Download className="mr-1 h-4 w-4" /> Exportar planilha
+        </Button>
+      </div>
+
+      {list.length === 0 && (
+        <Card className="metal-plate p-6 text-center text-muted-foreground">
+          Nenhuma solicitação nesta categoria.
+        </Card>
+      )}
+
+      <div className="space-y-3">
+        {list.map(({ r, c }) => (
+          <Card key={r.id} className="metal-plate p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-lg font-bold truncate">{c?.nomeCompleto ?? "—"}</h3>
+                  {statusBadge(r.status)}
+                  <span className="text-xs text-muted-foreground">
+                    matrícula {c?.matricula ?? "—"} · para {r.supervisor}
+                  </span>
+                </div>
+                <p className="text-sm">
+                  <b>{fmt(r.dataInicio)}</b> → <b>{fmt(r.dataFim)}</b> · {r.dias} dias
+                </p>
+                {r.observacoes && (
+                  <p className="text-sm text-muted-foreground italic">"{r.observacoes}"</p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Enviada em {format(new Date(r.createdAt), "dd/MM/yyyy HH:mm", { locale: ptBR })}
+                </p>
+              </div>
+              {r.status === "em_aberto" && (
+                <div className="flex gap-2 shrink-0">
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      decide(r.id, "aprovada");
+                      toast.success("Solicitação aprovada.");
+                    }}
+                  >
+                    <Check className="mr-1 h-4 w-4" /> Aprovar
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      decide(r.id, "rejeitada");
+                      toast.message("Solicitação rejeitada.");
+                    }}
+                  >
+                    <X className="mr-1 h-4 w-4" /> Rejeitar
+                  </Button>
+                </div>
+              )}
+            </div>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}

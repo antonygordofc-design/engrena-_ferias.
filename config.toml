@@ -1,0 +1,39 @@
+import { createFileRoute, Link, Navigate, Outlet } from "@tanstack/react-router";
+import { AppHeader } from "@/components/AppHeader";
+import { BackButton } from "@/components/BackButton";
+import { useAppStore } from "@/lib/store";
+import { Button } from "@/components/ui/button";
+import { KeyRound, Wrench } from "lucide-react";
+
+export const Route = createFileRoute("/admin")({
+  ssr: false,
+  component: AdminLayout,
+});
+
+function AdminLayout() {
+  const session = useAppStore((s) => s.session);
+  if (!session || session.type !== "admin") {
+    return <Navigate to="/login/admin" />;
+  }
+  const isADMant = session.username === "ADMant";
+
+  return (
+    <div className="min-h-dvh flex flex-col">
+      <AppHeader rightLabel={`Administrador: ${session.username}`} />
+      <main className="flex-1 max-w-6xl mx-auto px-4 py-8 w-full">
+        <BackButton fallback="/admin" />
+        <nav aria-label="Navegação do administrador" className="flex flex-wrap gap-2 mb-6">
+          <Button asChild variant="ghost" size="sm"><Link to="/admin">Início</Link></Button>
+          <Button asChild variant="ghost" size="sm"><Link to="/admin/programadas">Programadas</Link></Button>
+          <Button asChild variant="ghost" size="sm"><Link to="/admin/calendario">Calendário</Link></Button>
+          <Button asChild variant="ghost" size="sm"><Link to="/admin/solicitacoes">Solicitações</Link></Button>
+          <Button asChild variant="ghost" size="sm"><Link to="/admin/senha"><KeyRound className="mr-1 h-4 w-4" />Senha</Link></Button>
+          {isADMant && (
+            <Button asChild variant="ghost" size="sm"><Link to="/admin/manutencao"><Wrench className="mr-1 h-4 w-4" />Manutenção</Link></Button>
+          )}
+        </nav>
+        <Outlet />
+      </main>
+    </div>
+  );
+}

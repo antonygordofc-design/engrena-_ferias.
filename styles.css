@@ -1,0 +1,21 @@
+import { Cog, Wrench } from "lucide-react";
+
+export function Logo({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
+  const sz = size === "lg" ? "text-3xl" : size === "sm" ? "text-base" : "text-xl";
+  const icon = size === "lg" ? 36 : size === "sm" ? 18 : 24;
+  return (
+    <div className="flex items-center gap-2">
+      <div className="relative">
+        <Cog size={icon} className="text-primary animate-[spin_18s_linear_infinite]" />
+        <Wrench
+          size={icon * 0.55}
+          className="absolute -bottom-1 -right-1 text-accent rotate-45"
+        />
+      </div>
+      <span className={`font-[var(--font-display)] font-bold ${sz} tracking-wide`}>
+        <span className="text-gradient-orange">ENGRENA</span>
+        <span className="text-foreground">FÉRIAS</span>
+      </span>
+    </div>
+  );
+}

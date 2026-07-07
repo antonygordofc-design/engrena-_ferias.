@@ -1,0 +1,87 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { AppHeader } from "@/components/AppHeader";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { HardHat, Shield, BookOpen, Cog } from "lucide-react";
+
+export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "EngrenaFérias — Início" },
+      { name: "description", content: "Gestão de férias da equipe de manutenção." },
+    ],
+  }),
+  component: Home,
+});
+
+function Home() {
+  return (
+    <div className="min-h-dvh flex flex-col">
+      <AppHeader />
+      <main className="flex-1 max-w-6xl mx-auto px-4 py-10 w-full">
+
+        <section className="text-center mb-12">
+          <div className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.3em] text-primary font-semibold mb-4">
+            <Cog className="h-3 w-3" /> Setor de Manutenção
+          </div>
+          <h1 className="text-4xl md:text-6xl font-bold mb-4">
+            <span className="text-gradient-orange">EngrenaFérias</span>
+          </h1>
+          <p className="text-muted-foreground max-w-2xl mx-auto text-lg">
+            Planeje, solicite e aprove as férias da equipe com a precisão de uma engrenagem bem ajustada.
+          </p>
+        </section>
+
+        <div className="grid md:grid-cols-3 gap-4">
+          <ActionCard
+            to="/login/colaborador"
+            icon={<HardHat className="h-10 w-10" />}
+            title="Sou Colaborador"
+            desc="Acesse com sua matrícula, nome completo e CPF para ver e solicitar suas férias."
+            primary
+          />
+          <ActionCard
+            to="/login/admin"
+            icon={<Shield className="h-10 w-10" />}
+            title="Sou Administrador"
+            desc="Acesso restrito aos supervisores responsáveis pela aprovação de férias."
+          />
+          <ActionCard
+            to="/guia"
+            icon={<BookOpen className="h-10 w-10" />}
+            title="Guia de Uso"
+            desc="Entenda como usar cada tela do sistema, passo a passo."
+          />
+        </div>
+      </main>
+      <footer className="border-t border-border py-4 text-center text-xs text-muted-foreground">
+        EngrenaFérias · Manutenção em sincronia
+      </footer>
+    </div>
+  );
+}
+
+function ActionCard({
+  to,
+  icon,
+  title,
+  desc,
+  primary,
+}: {
+  to: string;
+  icon: React.ReactNode;
+  title: string;
+  desc: string;
+  primary?: boolean;
+}) {
+  return (
+    <Card className="metal-plate p-6 flex flex-col items-start gap-4 hover:border-primary/60 transition">
+      <div className={primary ? "text-primary" : "text-accent"}>{icon}</div>
+      <h3 className="text-xl font-bold">{title}</h3>
+      <p className="text-sm text-muted-foreground flex-1">{desc}</p>
+      <Button asChild variant={primary ? "default" : "outline"} className="w-full">
+        <Link to={to}>Acessar</Link>
+      </Button>
+    </Card>
+  );
+}
